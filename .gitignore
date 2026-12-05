@@ -1,0 +1,9 @@
+# Segredos e dados locais: nunca enviar para o servidor nem para o Git
+.env
+*.db
+*.db-journal
+vapid_private.pem
+__pycache__/
+*.pyc
+.venv/
+.claude/

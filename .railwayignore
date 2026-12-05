@@ -1,0 +1,10 @@
+# O que NÃO vai para o Railway (segredos, dados de teste e ferramentas de demonstração)
+.env
+*.db
+*.db-journal
+vapid_private.pem
+__pycache__/
+*.pyc
+.venv/
+.claude/
+demo/

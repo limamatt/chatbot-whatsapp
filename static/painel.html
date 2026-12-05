@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#075e54">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Atendimento">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>Atendimento</title>
+<style>
+  :root { --green:#075e54; --bg:#ece5dd; --border:#e4e7ec; --text:#1f2328; --muted:#667085; --red:#b42318; --redbg:#fee4e2; --okbg:#ecfdf3; --ok:#05603a; --lockbg:#f2f4f7; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; margin:0; }
+  body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--text); background:#fff; font-size:15px; }
+  button { font:inherit; cursor:pointer; border:0; }
+  .hidden { display:none !important; }
+
+  .top { background:var(--green); color:#fff; padding:calc(10px + env(safe-area-inset-top)) 8px 10px 14px; display:flex; align-items:center; gap:4px; min-height:56px; position:relative; }
+  .top h1 { font-size:18px; margin:0; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .top small { display:block; font-size:12px; font-weight:400; opacity:.85; overflow:hidden; text-overflow:ellipsis; }
+  .icon-btn { background:transparent; color:#fff; width:38px; height:38px; border-radius:19px; font-size:18px; display:grid; place-items:center; flex:none; }
+  .icon-btn:active { background:rgba(255,255,255,.15); }
+  .menu { position:absolute; right:8px; top:calc(100% - 4px); background:#fff; color:var(--text); border-radius:10px; box-shadow:0 6px 24px rgba(0,0,0,.18); z-index:20; min-width:180px; overflow:hidden; }
+  .menu button { display:block; width:100%; text-align:left; padding:12px 16px; background:#fff; }
+  .menu button:hover { background:#f2f4f7; }
+  .menu .me { padding:12px 16px; font-size:13px; color:var(--muted); border-bottom:1px solid var(--border); }
+
+  .app { display:flex; flex-direction:column; height:100%; }
+  .views { flex:1; display:flex; min-height:0; }
+  #listView, #chatView { flex:1; display:flex; flex-direction:column; min-width:0; min-height:0; }
+  @media (max-width: 799px) { body.in-chat #listView { display:none; } body:not(.in-chat) #chatView { display:none; } }
+  @media (min-width: 800px) { #listView { flex:0 0 340px; border-right:1px solid var(--border); } #chatView .back { display:none; } }
+
+  .tabs { display:flex; border-bottom:1px solid var(--border); }
+  .tabs button { flex:1; background:#fff; padding:12px 4px; color:var(--muted); font-weight:600; border-bottom:3px solid transparent; font-size:14px; }
+  .tabs button.on { color:var(--green); border-bottom-color:var(--green); }
+  .list { flex:1; overflow-y:auto; }
+  .conv { display:flex; gap:12px; padding:12px 14px; border-bottom:1px solid #f2f4f7; align-items:flex-start; cursor:pointer; }
+  .conv:hover, .conv.active { background:#f7f8fa; }
+  .avatar { flex:0 0 44px; height:44px; border-radius:22px; background:#d0d5dd; color:#fff; display:grid; place-items:center; font-weight:700; font-size:17px; }
+  .conv.queue .avatar { background:var(--red); } .conv.mine .avatar { background:#12b76a; } .conv.other .avatar { background:#98a2b3; }
+  .conv .info { flex:1; min-width:0; }
+  .conv .row { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .conv b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .conv time { font-size:12px; color:var(--muted); flex:none; }
+  .conv .sub { font-size:13px; color:var(--muted); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .conv.queue .sub { color:var(--red); } .conv.mine .sub { color:var(--ok); }
+  .empty { margin:auto; padding:40px 24px; text-align:center; color:var(--muted); line-height:1.5; }
+  .banner { margin:10px 10px 0; padding:10px 12px; border-radius:10px; background:#fef7e6; font-size:14px; display:flex; gap:10px; align-items:center; }
+  .banner button { background:var(--green); color:#fff; padding:8px 12px; border-radius:18px; white-space:nowrap; }
+
+  .chat-head { display:flex; align-items:center; gap:6px; padding:8px 10px; border-bottom:1px solid var(--border); min-height:58px; flex-wrap:wrap; }
+  .chat-head .who { flex:1; min-width:120px; }
+  .chat-head .who b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chat-head .who span { font-size:12px; color:var(--muted); }
+  .chat-head .back { background:transparent; font-size:22px; width:40px; height:40px; border-radius:20px; }
+  .pill { padding:8px 12px; border-radius:18px; font-size:13px; font-weight:600; background:#e4e7ec; color:var(--text); white-space:nowrap; }
+  .pill.primary { background:var(--green); color:#fff; }
+  .status-bar { padding:8px 14px; font-size:13px; }
+  .status-bar.queue { background:var(--redbg); color:var(--red); }
+  .status-bar.mine { background:var(--okbg); color:var(--ok); }
+  .status-bar.other { background:var(--lockbg); color:#344054; }
+  .status-bar.bot { background:#eff4ff; color:#1849a9; }
+  .msgs { flex:1; overflow-y:auto; background:var(--bg); padding:12px; display:flex; flex-direction:column; gap:6px; }
+  .msg { max-width:85%; padding:7px 10px 5px; border-radius:8px; line-height:1.4; white-space:pre-wrap; word-wrap:break-word; box-shadow:0 1px 1px rgba(0,0,0,.08); }
+  .msg.user { align-self:flex-start; background:#fff; }
+  .msg.assistant { align-self:flex-end; background:#e7f0ff; }
+  .msg.agent { align-self:flex-end; background:#dcf8c6; }
+  .msg .meta { display:block; font-size:11px; color:var(--muted); margin-top:3px; text-align:right; }
+  .msg .tag { display:block; font-size:11px; font-weight:700; margin-bottom:2px; }
+  .msg.assistant .tag { color:#1849a9; } .msg.agent .tag { color:#b54708; }
+  .note { align-self:center; font-size:12px; color:#475467; background:#fff8; padding:3px 10px; border-radius:10px; }
+  .reply { display:flex; gap:8px; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); border-top:1px solid var(--border); background:#f7f7f7; align-items:flex-end; }
+  .reply textarea { flex:1; resize:none; border:1px solid var(--border); border-radius:20px; padding:10px 14px; font:inherit; max-height:120px; background:#fff; }
+  .send { width:44px; height:44px; border-radius:22px; background:var(--green); color:#fff; font-size:18px; flex:none; }
+  .send:disabled { opacity:.5; }
+
+  .login { max-width:360px; margin:10vh auto 0; padding:24px; text-align:center; }
+  .login img { width:72px; border-radius:16px; }
+  .login p { color:var(--muted); font-size:14px; }
+  .field { width:100%; padding:12px 14px; margin-top:12px; border:1px solid var(--border); border-radius:10px; font:inherit; }
+  .big-btn { width:100%; margin-top:16px; padding:12px; border-radius:10px; background:var(--green); color:#fff; font-weight:600; }
+  .err { color:var(--red); font-size:14px; min-height:20px; margin-top:10px; }
+
+  /* Folhas (transferir / equipe) */
+  .sheet-bg { position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:30; display:flex; align-items:flex-end; justify-content:center; }
+  @media (min-width: 800px) { .sheet-bg { align-items:center; } }
+  .sheet { background:#fff; width:100%; max-width:480px; max-height:85vh; overflow-y:auto; border-radius:16px 16px 0 0; padding:16px 16px calc(16px + env(safe-area-inset-bottom)); }
+  @media (min-width: 800px) { .sheet { border-radius:16px; } }
+  .sheet h3 { margin:0 0 4px; } .sheet .hint { color:var(--muted); font-size:13px; margin:0 0 12px; }
+  .opt { display:flex; align-items:center; gap:12px; width:100%; padding:12px; background:#fff; border-radius:10px; text-align:left; }
+  .opt:hover { background:#f2f4f7; }
+  .agent-row { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #f2f4f7; }
+  .agent-row .info { flex:1; min-width:0; } .agent-row small { color:var(--muted); }
+  .agent-row.off { opacity:.5; }
+  .badge { font-size:11px; padding:2px 7px; border-radius:10px; background:#eff4ff; color:#1849a9; font-weight:600; margin-left:4px; }
+  .mini { padding:6px 10px; border-radius:14px; font-size:12px; background:#e4e7ec; }
+  .row2 { display:flex; gap:8px; align-items:center; margin-top:10px; font-size:14px; }
+  .dot { position:absolute; top:6px; right:6px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; background:#f04438; color:#fff; font-size:10px; font-weight:700; display:grid; place-items:center; }
+  #menuBtn { position:relative; }
+  .tcard { border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:10px; }
+  .tcard .q { font-weight:600; width:100%; border:1px solid transparent; border-radius:8px; padding:6px 8px; font:inherit; font-weight:600; }
+  .tcard .q:focus { border-color:var(--border); outline:none; }
+  .tcard textarea { width:100%; border:1px solid var(--border); border-radius:8px; padding:8px 10px; font:inherit; resize:vertical; min-height:64px; margin-top:6px; }
+  .tcard .meta { font-size:12px; color:var(--muted); padding:0 8px; }
+  .tcard .meta a { color:var(--green); }
+  .tcard .acts { display:flex; gap:8px; justify-content:flex-end; margin-top:8px; }
+  .tcard .acts .go { background:var(--green); color:#fff; }
+  .tcard .ans { white-space:pre-wrap; margin:6px 8px 0; color:#344054; }
+  .section-title { margin:18px 0 8px; font-size:15px; }
+  .flabel { display:block; font-size:12.5px; color:var(--muted); margin-top:10px; }
+  .flabel + .field { margin-top:4px; }
+  .field.ai { background:#f4f3ff; border-color:#bdb4fe; }
+  .origin-bar { padding:6px 14px; font-size:12.5px; background:#f9fafb; border-bottom:1px solid var(--border); color:#344054; display:flex; gap:12px; flex-wrap:wrap; }
+  .conv .camp { font-size:11.5px; color:#6941c6; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pill.sale { background:#fef0c7; color:#93370d; }
+  #reportSheet .sheet { max-width:820px; }
+  .periods { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .periods button { padding:6px 12px; border-radius:16px; background:#f2f4f7; font-size:13px; }
+  .periods button.on { background:var(--green); color:#fff; }
+  .rtable { width:100%; border-collapse:collapse; font-size:13.5px; }
+  .rtable th, .rtable td { padding:8px 6px; border-bottom:1px solid #f2f4f7; text-align:right; white-space:nowrap; }
+  .rtable th:first-child, .rtable td:first-child { text-align:left; white-space:normal; }
+  .rtable th { font-size:11.5px; color:var(--muted); text-transform:uppercase; }
+  .rtable tr.total td { font-weight:700; border-top:2px solid var(--border); }
+  .rtable .rn { background:none; color:var(--green); font-size:12px; padding:0 4px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 4px; font-size:12.5px; }
+  .chips span { background:#f2f4f7; padding:4px 10px; border-radius:12px; }
+  .sale-row { display:flex; gap:8px; align-items:center; padding:7px 0; border-bottom:1px solid #f2f4f7; font-size:13px; }
+  .sale-row .info { flex:1; min-width:0; } .sale-row small { color:var(--muted); display:block; }
+</style>
+</head>
+<body>
+
+<!-- Login / primeiro acesso -->
+<div id="loginView" class="login hidden">
+  <img src="/icon-192.png" alt="">
+  <h2 id="loginTitle">Painel de atendimento</h2>
+  <p id="loginHint"></p>
+  <form id="loginForm">
+    <input class="field" id="fName" placeholder="Seu nome (aparece para o cliente)" autocomplete="name">
+    <input class="field" id="fUser" placeholder="Usuário" autocomplete="username" autocapitalize="none" required>
+    <input class="field" id="fPass" type="password" placeholder="Senha" autocomplete="current-password" required>
+    <button class="big-btn" id="loginBtn">Entrar</button>
+  </form>
+  <div class="err" id="loginErr"></div>
+</div>
+
+<div class="app hidden" id="appView">
+  <div class="views">
+    <section id="listView">
+      <div class="top">
+        <h1>Atendimento <small id="summary">carregando…</small></h1>
+        <button class="icon-btn" id="installBtn" title="Instalar no celular" hidden>⬇️</button>
+        <button class="icon-btn" id="soundBtn" title="Testar som de alerta">🔊</button>
+        <button class="icon-btn" id="bellBtn" title="Notificações">🔔</button>
+        <button class="icon-btn" id="menuBtn" title="Menu">☰<span class="dot hidden" id="menuDot"></span></button>
+        <div class="menu hidden" id="menu">
+          <div class="me" id="meInfo"></div>
+          <button id="reportBtn" class="hidden">📊 Campanhas e vendas</button>
+          <button id="teachBtn" class="hidden">📚 Ensinar a IA <span id="teachCount" style="color:#f04438;font-weight:700"></span></button>
+          <button id="teamBtn" class="hidden">👥 Equipe</button>
+          <button id="logoutBtn">Sair</button>
+        </div>
+      </div>
+      <div class="banner" id="soundBanner">
+        <span style="flex:1">🔇 Toque aqui para ligar o som de alerta.</span>
+        <button id="soundEnable">Ligar som</button>
+      </div>
+      <div class="banner hidden" id="notifBanner">
+        <span style="flex:1">Ative as notificações para ser avisado no celular.</span>
+        <button id="notifEnable">Ativar</button>
+      </div>
+      <div class="tabs">
+        <button data-tab="fila" class="on">Fila <span id="cQueue"></span></button>
+        <button data-tab="minhas">Minhas <span id="cMine"></span></button>
+        <button data-tab="todas">Todas</button>
+      </div>
+      <div class="list" id="list"></div>
+    </section>
+
+    <section id="chatView">
+      <div class="chat-head">
+        <button class="back" id="backBtn" aria-label="Voltar">←</button>
+        <div class="who"><b id="chatName">Selecione uma conversa</b><span id="chatPhone"></span></div>
+        <button class="pill hidden" id="askDataBtn" title="Envia ao cliente a mensagem pedindo os dados de cadastro">📋 Pedir dados</button>
+        <button class="pill sale hidden" id="saleBtn">💰 Fechou</button>
+        <button class="pill primary hidden" id="takeBtn">Assumir</button>
+        <button class="pill hidden" id="transferBtn">Transferir</button>
+        <button class="pill hidden" id="releaseBtn">Encerrar</button>
+      </div>
+      <div class="status-bar hidden" id="statusBar"></div>
+      <div class="origin-bar hidden" id="originBar"></div>
+      <div class="msgs" id="msgs"><div class="empty">Escolha uma conversa na lista.</div></div>
+      <form class="reply hidden" id="replyForm">
+        <textarea id="replyInput" rows="1" placeholder="Mensagem"></textarea>
+        <button class="send" id="sendBtn" aria-label="Enviar">➤</button>
+      </form>
+    </section>
+  </div>
+</div>
+
+<!-- Transferir -->
+<div class="sheet-bg hidden" id="transferSheet">
+  <div class="sheet">
+    <h3>Transferir conversa</h3>
+    <p class="hint">Escolha quem vai continuar o atendimento.</p>
+    <div id="transferList"></div>
+    <button class="big-btn" style="background:#e4e7ec;color:var(--text)" data-close>Cancelar</button>
+  </div>
+</div>
+
+<!-- Equipe (administrador) -->
+<div class="sheet-bg hidden" id="teamSheet">
+  <div class="sheet">
+    <h3>Equipe</h3>
+    <p class="hint" id="teamHint"></p>
+    <div id="teamList"></div>
+    <h3 style="margin-top:18px">Adicionar atendente</h3>
+    <form id="addAgentForm">
+      <input class="field" id="aName" placeholder="Nome (aparece para o cliente)" required maxlength="60">
+      <input class="field" id="aUser" placeholder="Usuário (para entrar)" required autocapitalize="none" maxlength="40">
+      <input class="field" id="aPass" type="text" placeholder="Senha (mínimo 6 caracteres)" required minlength="6">
+      <label class="row2"><input type="checkbox" id="aAdmin"> Administrador (pode gerenciar a equipe)</label>
+      <button class="big-btn">Adicionar</button>
+    </form>
+    <div class="err" id="teamErr"></div>
+    <button class="big-btn" style="background:#e4e7ec;color:var(--text)" data-close>Fechar</button>
+  </div>
+</div>
+
+<!-- Registrar venda -->
+<div class="sheet-bg hidden" id="saleSheet">
+  <div class="sheet">
+    <h3 id="saleTitle">💰 Fechou!</h3>
+    <p class="hint" id="saleHint"></p>
+    <div class="banner hidden" id="prefillBanner" style="margin:0 0 6px"><span id="prefillText" style="flex:1"></span></div>
+    <form id="saleForm">
+      <div id="customerFields"></div>
+      <label class="flabel">Serviço(s) fechado(s)</label>
+      <textarea class="field" id="saleServices" rows="3" maxlength="1000" placeholder="Ex.: Tax return; Abertura de LLC" required style="margin-top:4px;resize:vertical"></textarea>
+      <label class="flabel">Valor total</label>
+      <input class="field" id="saleValue" inputmode="decimal" placeholder="Ex.: 1.200,00" required style="margin-top:4px">
+      <label class="flabel">Observação (opcional)</label>
+      <input class="field" id="saleNote" placeholder="Forma de pagamento, combinados…" maxlength="300" style="margin-top:4px">
+      <button class="big-btn" id="saleSubmit">Registrar fechamento</button>
+    </form>
+    <div class="err" id="saleErr"></div>
+    <button class="big-btn" style="background:#e4e7ec;color:var(--text)" data-close>Cancelar</button>
+  </div>
+</div>
+
+<!-- Relatório de campanhas (administrador) -->
+<div class="sheet-bg hidden" id="reportSheet">
+  <div class="sheet">
+    <h3>📊 Campanhas e vendas</h3>    <div class="periods" id="periods">
+      <button data-days="7">7 dias</button><button data-days="30" class="on">30 dias</button>
+      <button data-days="90">90 dias</button><button data-days="">Tudo</button>
+    </div>
+    <div style="overflow-x:auto"><table class="rtable" id="reportTable"></table></div>
+    <h4 class="section-title">Fechamentos</h4>
+    <div id="salesList"></div>
+    <div class="err" id="reportErr"></div>
+    <button class="big-btn" id="xlsxBtn">⬇️ Baixar Excel (clientes fechados + resumo)</button>    <button class="big-btn" style="background:#e4e7ec;color:var(--text)" data-close>Fechar</button>
+  </div>
+</div>
+
+<!-- Ensinar a IA (administrador) -->
+<div class="sheet-bg hidden" id="teachSheet">
+  <div class="sheet">
+    <h3>📚 Ensinar a IA</h3>
+    <p class="hint">Escreva a resposta certa uma vez e a IA passa a responder sozinha. Vale na hora.</p>
+    <h4 class="section-title">Perguntas que a IA não soube responder</h4>
+    <div id="gapList"></div>
+    <h4 class="section-title">Respostas ensinadas</h4>
+    <div id="taughtList"></div>
+    <h4 class="section-title">Ensinar algo novo</h4>
+    <form class="tcard" id="newTeachForm">
+      <input class="q" id="ntQ" placeholder="Pergunta (ex.: Vocês fazem entrega no domingo?)" required minlength="3" maxlength="300" style="border-color:var(--border)">
+      <textarea id="ntA" placeholder="Resposta oficial da loja" required minlength="2" maxlength="2000"></textarea>
+      <div class="acts"><button class="mini go">Ensinar</button></div>
+    </form>
+    <div class="err" id="teachErr"></div>
+    <button class="big-btn" style="background:#e4e7ec;color:var(--text)" data-close>Fechar</button>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let me = null, tab = "fila", current = null, convs = [], seen = null, deferredInstall = null, quietUntil = 0, setupMode = false;
+
+// ---------- API ----------
+async function api(path, opts = {}) {
+  const headers = { "Content-Type": "application/json" };
+  const t = localStorage.getItem("authToken");
+  if (t) headers["X-Auth-Token"] = t;
+  const r = await fetch(path, { ...opts, headers });
+  if (r.status === 401) { showLogin("Sua sessão expirou. Entre novamente."); throw new Error("401"); }
+  if (!r.ok) {
+    let msg = r.statusText;
+    try { const j = await r.json(); msg = typeof j.detail === "string" ? j.detail : "Verifique os dados informados."; } catch (_) {}
+    const err = new Error(msg); err.status = r.status; throw err;
+  }
+  return r.json();
+}
+function fail(e) { if (e.message !== "401") alert(e.message.charAt(0).toUpperCase() + e.message.slice(1)); }
+
+// ---------- Login / primeiro acesso ----------
+async function showLogin(msg = "") {
+  me = null;
+  $("appView").classList.add("hidden");
+  $("loginView").classList.remove("hidden");
+  $("loginErr").textContent = msg;
+  const s = await fetch("/api/setup").then((r) => r.json());
+  setupMode = s.needs_setup;
+  $("fName").classList.toggle("hidden", !setupMode);
+  $("fName").required = setupMode;
+  $("loginTitle").textContent = setupMode ? "Configurar a equipe" : "Painel de atendimento";
+  $("loginHint").textContent = setupMode
+    ? "Primeiro acesso: crie a conta do administrador. Depois você cadastra os atendentes (até " + s.max_agents + " pessoas)."
+    : "Entre com seu usuário e senha.";
+  $("loginBtn").textContent = setupMode ? "Criar e entrar" : "Entrar";
+  $("fPass").autocomplete = setupMode ? "new-password" : "current-password";
+}
+$("loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  $("loginErr").textContent = "";
+  const body = { username: $("fUser").value.trim(), password: $("fPass").value };
+  if (setupMode) body.name = $("fName").value.trim();
+  if (setupMode && body.password.length < 6) { $("loginErr").textContent = "A senha precisa ter pelo menos 6 caracteres."; return; }
+  const r = await fetch(setupMode ? "/api/setup" : "/api/login",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { $("loginErr").textContent = typeof j.detail === "string" ? j.detail : "Confira os dados."; return; }
+  localStorage.setItem("authToken", j.token);
+  $("fPass").value = "";
+  start();
+};
+$("logoutBtn").onclick = async () => {
+  try { await api("/api/logout", { method: "POST" }); } catch (_) {}
+  localStorage.removeItem("authToken");
+  location.hash = "";
+  $("menu").classList.add("hidden");
+  showLogin();
+};
+$("menuBtn").onclick = (e) => { e.stopPropagation(); $("menu").classList.toggle("hidden"); };
+document.addEventListener("click", () => $("menu").classList.add("hidden"));
+
+// ---------- Utilidades ----------
+const initials = (s) => (s || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+function fmtTime(ts) {
+  const d = new Date(ts * 1000), now = new Date();
+  return d.toDateString() === now.toDateString()
+    ? d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+}
+function richText(el, text) { // *negrito* do WhatsApp
+  text.split(/\*([^*\n]+)\*/).forEach((p, i) => {
+    if (i % 2) { const b = document.createElement("b"); b.textContent = p; el.append(b); } else el.append(p);
+  });
+}
+function stateOf(c) {
+  if (c.status !== "humano") return "bot";
+  if (!c.assigned_to) return "queue";
+  return c.assigned_to === me.id ? "mine" : "other";
+}
+const closeSheets = () => document.querySelectorAll(".sheet-bg").forEach((s) => s.classList.add("hidden"));
+document.querySelectorAll("[data-close]").forEach((b) => b.onclick = closeSheets);
+document.querySelectorAll(".sheet-bg").forEach((bg) => bg.addEventListener("click", (e) => { if (e.target === bg) closeSheets(); }));
+
+// ---------- Som de alerta (bip duplo) ----------
+let audioCtx = null;
+function unlockAudio() {
+  try { audioCtx = audioCtx || new AudioContext(); if (audioCtx.state !== "running") audioCtx.resume(); } catch (_) {}
+  setTimeout(updateSoundUI, 200);
+}
+["pointerdown", "keydown", "touchstart"].forEach((ev) => document.addEventListener(ev, unlockAudio, { passive: true }));
+function beep() {
+  if (!audioCtx || audioCtx.state !== "running") return;
+  const ctx = audioCtx, start = ctx.currentTime + 0.02;
+  [[880, 0], [1175, 0.17]].forEach(([freq, delay]) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = start + delay;
+    o.type = "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.25, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t); o.stop(t + 0.16);
+  });
+}
+function updateSoundUI() { $("soundBanner").classList.toggle("hidden", !!(audioCtx && audioCtx.state === "running")); }
+$("soundEnable").onclick = $("soundBtn").onclick = () => { unlockAudio(); setTimeout(beep, 150); };
+
+// ---------- Lista ----------
+async function loadList() {
+  convs = await api("/api/conversations");
+  const queue = convs.filter((c) => stateOf(c) === "queue");
+  const mine = convs.filter((c) => stateOf(c) === "mine");
+  $("cQueue").textContent = queue.length ? `(${queue.length})` : "";
+  $("cMine").textContent = mine.length ? `(${mine.length})` : "";
+  $("summary").textContent = `${me.name} · ` + (queue.length ? `${queue.length} na fila` : "fila vazia");
+  const pending = queue.length + mine.length;
+  document.title = queue.length ? `(${queue.length}) Atendimento` : "Atendimento";
+
+  // Bip: cliente novo na fila, ou mensagem nova numa conversa minha
+  const snap = new Map(convs.map((c) => [c.phone, stateOf(c) + ":" + c.updated_at]));
+  if (seen && Date.now() > quietUntil) {
+    const alert = [...queue, ...mine].some((c) => seen.get(c.phone) !== snap.get(c.phone));
+    if (alert) beep();
+  }
+  seen = snap;
+
+  const shown = tab === "fila" ? queue : tab === "minhas" ? mine : convs;
+  const list = $("list");
+  list.innerHTML = "";
+  if (!shown.length) {
+    list.innerHTML = `<div class="empty">${{
+      fila: "🎉 Ninguém na fila.<br>A IA está cuidando das conversas.",
+      minhas: "Você não está atendendo nenhum cliente agora.",
+      todas: "Nenhuma conversa ainda." }[tab]}</div>`;
+    return;
+  }
+  shown.forEach((c) => {
+    const st = stateOf(c);
+    const el = document.createElement("div");
+    el.className = `conv ${st}` + (c.phone === current ? " active" : "");
+    el.innerHTML = `<div class="avatar"></div><div class="info"><div class="row"><b></b><time></time></div><div class="sub"></div><div class="camp hidden"></div></div>`;
+    if (c.origin_ad_id || c.origin_headline) {
+      const cp = el.querySelector(".camp");
+      cp.textContent = "📣 " + c.campaign + (c.sales_count ? `  ·  💰 ${brl(c.sales_total)}` : "");
+      cp.classList.remove("hidden");
+    } else if (c.sales_count) {
+      const cp = el.querySelector(".camp");
+      cp.textContent = `💰 ${brl(c.sales_total)}`; cp.classList.remove("hidden");
+    }
+    el.querySelector(".avatar").textContent = initials(c.name || c.phone);
+    el.querySelector("b").textContent = c.name || "+" + c.phone;
+    el.querySelector("time").textContent = fmtTime(c.updated_at);
+    el.querySelector(".sub").textContent = {
+      queue: "🔴 Na fila · " + (c.handoff_reason || "aguarda atendimento"),
+      mine: "🟢 Com você",
+      other: "🔒 Com " + (c.assigned_name || "outro atendente"),
+      bot: cfg.ai_replies ? "🤖 Atendido pela IA" : "⚪ Atendimento encerrado" }[st];
+    el.onclick = () => { location.hash = c.phone; };
+    list.append(el);
+  });
+}
+document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  loadList();
+});
+
+// ---------- Conversa ----------
+async function openChat(phone) {
+  current = phone;
+  document.body.classList.toggle("in-chat", !!phone);
+  if (!phone) return;
+  const c = convs.find((x) => x.phone === phone);
+  if (!c) return;
+  const st = stateOf(c);
+  $("chatName").textContent = c.name || "+" + phone;
+  $("chatPhone").textContent = "+" + phone;
+  $("takeBtn").classList.toggle("hidden", !(st === "queue" || st === "bot"));
+  $("transferBtn").classList.toggle("hidden", !(st === "mine" || st === "queue" || (st === "other" && me.is_admin)));
+  $("releaseBtn").classList.toggle("hidden", !(st === "mine" || st === "queue" || (st === "other" && me.is_admin)));
+  $("replyForm").classList.toggle("hidden", !(st === "mine" || st === "queue"));
+  $("saleBtn").classList.toggle("hidden", st === "other" && !me.is_admin);
+  $("askDataBtn").classList.toggle("hidden", !(st === "mine" || st === "queue"));
+  const ob = $("originBar");
+  const fromAd = c.origin_ad_id || c.origin_headline;
+  ob.textContent = (fromAd ? "📣 Veio da campanha: " + c.campaign : "🌱 Contato orgânico (não veio de anúncio)") +
+    (c.sales_count ? `   ·   💰 ${c.sales_count} venda(s): ${brl(c.sales_total)}` : "");
+  ob.classList.remove("hidden");
+  const bar = $("statusBar");
+  bar.className = "status-bar " + st;
+  bar.textContent = {
+    queue: "Na fila: ninguém assumiu ainda." + (c.handoff_reason ? " Motivo: " + c.handoff_reason : "") + " Responder já assume a conversa." + autoReleaseText(),
+    mine: (cfg.ai_replies ? "Você está atendendo. A IA não responde enquanto isso." : "Você está atendendo este cliente.") + autoReleaseText(),
+    other: `🔒 ${c.assigned_name || "Outro atendente"} está atendendo. Só essa pessoa pode responder.`,
+    bot: cfg.ai_replies ? "🤖 A IA está atendendo. Toque em Assumir para responder você."
+      : "⚪ Atendimento encerrado. Se o cliente escrever de novo, ele volta para a fila. Toque em Assumir para retomar." }[st];
+  await loadMessages();
+}
+
+async function loadMessages() {
+  if (!current) return;
+  const box = $("msgs");
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const msgs = await api(`/api/conversations/${current}`);
+  box.innerHTML = "";
+  msgs.forEach((m) => {
+    const el = document.createElement("div");
+    if (m.role === "note") { el.className = "note"; el.textContent = `${m.content} · ${fmtTime(m.created_at)}`; box.append(el); return; }
+    el.className = "msg " + m.role;
+    if (m.role !== "user") {
+      const t = document.createElement("span");
+      t.className = "tag"; t.textContent = m.role === "assistant" ? "🤖 IA" : "👤 " + (m.agent_name || "Atendente");
+      el.append(t);
+    }
+    richText(el, m.content);
+    const meta = document.createElement("span");
+    meta.className = "meta"; meta.textContent = fmtTime(m.created_at);
+    el.append(meta);
+    box.append(el);
+  });
+  if (atBottom || box.dataset.phone !== current) box.scrollTop = box.scrollHeight;
+  box.dataset.phone = current;
+}
+
+let autoReleaseMin = 0;
+function autoReleaseText() {
+  if (!autoReleaseMin) return "";
+  const t = autoReleaseMin >= 60 && autoReleaseMin % 60 === 0 ? `${autoReleaseMin / 60}h` : `${autoReleaseMin} min`;
+  return ` Se ficar ${t} sem mensagens, volta sozinha para a IA.`;
+}
+
+async function refreshAll() { await loadList(); await openChat(current); }
+async function act(path, body) {
+  quietUntil = Date.now() + 6000; // não bipar pelas próprias ações
+  try { await api(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }); }
+  catch (e) { fail(e); }
+  await refreshAll();
+}
+
+$("backBtn").onclick = () => { location.hash = ""; };
+window.addEventListener("hashchange", () => openChat(location.hash.slice(1) || null));
+$("takeBtn").onclick = () => act(`/api/conversations/${current}/take`);
+$("releaseBtn").onclick = () => {
+  const msg = cfg.ai_replies ? "Encerrar o atendimento e devolver este cliente para a IA?" : "Encerrar o atendimento deste cliente?";
+  if (confirm(msg)) act(`/api/conversations/${current}/release`);
+};
+
+$("transferBtn").onclick = async () => {
+  const c = convs.find((x) => x.phone === current);
+  const agents = (await api("/api/agents")).filter((a) => a.active && a.id !== c.assigned_to);
+  const box = $("transferList");
+  box.innerHTML = "";
+  const add = (label, sub, agentId) => {
+    const b = document.createElement("button");
+    b.className = "opt";
+    b.innerHTML = `<div class="avatar" style="flex-basis:36px;height:36px;font-size:14px"></div><div><b></b><br><small style="color:#667085"></small></div>`;
+    b.querySelector(".avatar").textContent = agentId ? initials(label) : "↩";
+    b.querySelector("b").textContent = label;
+    b.querySelector("small").textContent = sub;
+    b.onclick = () => { closeSheets(); act(`/api/conversations/${current}/transfer`, { agent_id: agentId }); };
+    box.append(b);
+  };
+  agents.forEach((a) => add(a.name + (a.id === me.id ? " (você)" : ""), "@" + a.username, a.id));
+  if (c.assigned_to) add("Devolver para a fila", "Qualquer atendente pode assumir", null);
+  $("transferSheet").classList.remove("hidden");
+};
+
+const input = $("replyInput");
+input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 120) + "px"; });
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(min-width: 800px)").matches) { e.preventDefault(); $("replyForm").requestSubmit(); }
+});
+$("replyForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text) return;
+  $("sendBtn").disabled = true;
+  quietUntil = Date.now() + 6000;
+  try {
+    await api(`/api/conversations/${current}/reply`, { method: "POST", body: JSON.stringify({ text }) });
+    input.value = ""; input.style.height = "auto";
+    $("msgs").scrollTop = 1e9;
+  } catch (err) { fail(err); }
+  finally { $("sendBtn").disabled = false; }
+  await refreshAll();
+};
+
+// ---------- Equipe (administrador) ----------
+async function loadTeam() {
+  const agents = await api("/api/agents");
+  const active = agents.filter((a) => a.active).length;
+  const max = (await fetch("/api/setup").then((r) => r.json())).max_agents;
+  $("teamHint").textContent = `${active} de ${max} atendentes ativos.`;
+  const box = $("teamList");
+  box.innerHTML = "";
+  agents.forEach((a) => {
+    const row = document.createElement("div");
+    row.className = "agent-row" + (a.active ? "" : " off");
+    row.innerHTML = `<div class="avatar" style="flex-basis:36px;height:36px;font-size:14px"></div><div class="info"><b></b><span class="badge hidden">admin</span><br><small></small></div>`;
+    row.querySelector(".avatar").textContent = initials(a.name);
+    row.querySelector("b").textContent = a.name + (a.id === me.id ? " (você)" : "");
+    row.querySelector(".badge").classList.toggle("hidden", !a.is_admin);
+    row.querySelector("small").textContent = "@" + a.username + (a.active ? "" : " · desativado");
+    const pw = document.createElement("button");
+    pw.className = "mini"; pw.textContent = "Nova senha";
+    pw.onclick = async () => {
+      const p = prompt(`Nova senha para ${a.name} (mínimo 6 caracteres):`);
+      if (!p) return;
+      try { await api(`/api/agents/${a.id}`, { method: "PATCH", body: JSON.stringify({ password: p }) }); alert("Senha alterada."); } catch (e) { fail(e); }
+    };
+    row.append(pw);
+    if (a.id !== me.id) {
+      const tg = document.createElement("button");
+      tg.className = "mini"; tg.textContent = a.active ? "Desativar" : "Reativar";
+      tg.onclick = async () => {
+        if (a.active && !confirm(`Desativar ${a.name}? Ela(e) sai do painel e as conversas dela(e) voltam para a fila.`)) return;
+        try { await api(`/api/agents/${a.id}`, { method: "PATCH", body: JSON.stringify({ active: !a.active }) }); } catch (e) { fail(e); }
+        loadTeam(); refreshAll();
+      };
+      row.append(tg);
+    }
+    box.append(row);
+  });
+}
+$("teamBtn").onclick = () => { $("teamErr").textContent = ""; $("teamSheet").classList.remove("hidden"); loadTeam(); };
+$("addAgentForm").onsubmit = async (e) => {
+  e.preventDefault();
+  $("teamErr").textContent = "";
+  try {
+    await api("/api/agents", { method: "POST", body: JSON.stringify({
+      name: $("aName").value.trim(), username: $("aUser").value.trim(),
+      password: $("aPass").value, is_admin: $("aAdmin").checked }) });
+    e.target.reset();
+    loadTeam();
+  } catch (err) { $("teamErr").textContent = err.message; }
+};
+
+// ---------- Vendas ----------
+const brl = (v) => (v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+function parseMoney(s) {
+  s = String(s).replace(/[R$\s]/g, "");
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  return parseFloat(s);
+}
+let cfg = { customer_fields: [], ai_replies: true, ask_data_message: "" };
+let editingSale = null;   // null = novo fechamento; objeto = editando um já registrado
+const fmtMoney = (v) => v == null ? "" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function buildCustomerFields(values = {}) {
+  const box = $("customerFields");
+  box.innerHTML = "";
+  cfg.customer_fields.forEach((f) => {
+    const l = document.createElement("label"); l.className = "flabel"; l.textContent = f.label;
+    const i = document.createElement("input"); i.className = "field"; i.dataset.key = f.key; i.maxLength = 300;
+    i.value = values[f.key] || "";
+    i.addEventListener("input", () => i.classList.remove("ai"));
+    box.append(l, i);
+  });
+}
+
+async function openSaleSheet(sale = null) {
+  editingSale = sale;
+  $("saleErr").textContent = "";
+  $("saleForm").reset();
+  buildCustomerFields(sale ? sale.customer_data : {});
+  $("saleTitle").textContent = sale ? "✏️ Editar fechamento" : "💰 Fechou!";
+  $("saleSubmit").textContent = sale ? "Salvar alterações" : "Registrar fechamento";
+  $("prefillBanner").classList.add("hidden");
+  if (sale) {
+    $("saleHint").textContent = `${sale.customer || "+" + sale.phone} · ${sale.campaign}`;
+    $("saleServices").value = sale.services || "";
+    $("saleValue").value = fmtMoney(sale.value);
+    $("saleNote").value = sale.note || "";
+    $("saleSheet").classList.remove("hidden");
+    return;
+  }
+  const c = convs.find((x) => x.phone === current);
+  $("saleHint").textContent = ((c.origin_ad_id || c.origin_headline)
+    ? `Cliente veio da campanha "${c.campaign}". ` : "Cliente orgânico (não veio de anúncio). ") +
+    "Ele entra na planilha de clientes fechados.";
+  $("saleSheet").classList.remove("hidden");
+  // IA silenciosa: pré-preenche com o que o cliente já disse na conversa
+  $("prefillText").textContent = "✨ Lendo a conversa para preencher a ficha…";
+  $("prefillBanner").classList.remove("hidden");
+  const phone = current;
+  try {
+    const p = await api(`/api/conversations/${phone}/prefill`);
+    if (editingSale || phone !== current || $("saleSheet").classList.contains("hidden")) return;
+    let filled = 0;
+    $("customerFields").querySelectorAll("input").forEach((i) => {
+      const v = p.fields[i.dataset.key];
+      if (v && !i.value) { i.value = v; i.classList.add("ai"); filled++; }
+    });
+    if (p.services && !$("saleServices").value) { $("saleServices").value = p.services; $("saleServices").classList.add("ai"); filled++; }
+    if (p.value && !$("saleValue").value) { $("saleValue").value = fmtMoney(p.value); $("saleValue").classList.add("ai"); filled++; }
+    $("prefillText").textContent = filled
+      ? `✨ ${filled} campo(s) preenchido(s) a partir da conversa (em roxo). Confira antes de salvar.`
+      : "Nenhum dado encontrado na conversa. Use 📋 Pedir dados ou preencha à mão.";
+  } catch (_) { $("prefillText").textContent = "Não foi possível ler a conversa agora. Preencha à mão."; }
+}
+$("saleBtn").onclick = () => openSaleSheet();
+["saleServices", "saleValue"].forEach((id) => $(id).addEventListener("input", () => $(id).classList.remove("ai")));
+
+$("saleForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const value = parseMoney($("saleValue").value);
+  if (!(value > 0)) { $("saleErr").textContent = "Informe um valor válido, ex.: 1.200,00"; return; }
+  const customer = {};
+  $("customerFields").querySelectorAll("input").forEach((i) => { if (i.value.trim()) customer[i.dataset.key] = i.value.trim(); });
+  const body = JSON.stringify({ value, services: $("saleServices").value.trim(), customer, note: $("saleNote").value.trim() || null });
+  try {
+    quietUntil = Date.now() + 6000;
+    if (editingSale) await api(`/api/sales/${editingSale.id}`, { method: "PUT", body });
+    else await api(`/api/conversations/${current}/sale`, { method: "POST", body });
+    const wasEdit = !!editingSale;
+    closeSheets();
+    if (wasEdit) { $("reportSheet").classList.remove("hidden"); loadReport(); }
+    await refreshAll();
+  } catch (err) { $("saleErr").textContent = err.message; }
+};
+
+$("askDataBtn").onclick = async () => {
+  if (!confirm("Enviar ao cliente esta mensagem?\n\n" + cfg.ask_data_message)) return;
+  quietUntil = Date.now() + 6000;
+  try { await api(`/api/conversations/${current}/ask-data`, { method: "POST" }); } catch (e) { fail(e); }
+  await refreshAll();
+};
+
+// ---------- Relatório de campanhas (administrador) ----------
+let reportDays = "30";
+async function loadReport() {
+  $("reportErr").textContent = "";
+  const q = reportDays ? `?days=${reportDays}` : "";
+  const data = await api("/api/reports/campaigns" + q);
+  const t = $("reportTable");
+  t.innerHTML = "<tr><th>Campanha</th><th>Conversas</th><th>Vendas</th><th>Conversão</th><th>Faturamento</th><th>Ticket médio</th></tr>";
+  let tc = 0, ts = 0, tr = 0;
+  data.rows.forEach((r) => {
+    tc += r.conversations; ts += r.sales; tr += r.revenue;
+    const tr_ = document.createElement("tr");
+    tr_.innerHTML = "<td></td><td></td><td></td><td></td><td></td><td></td>";
+    const cells = tr_.children;
+    cells[0].textContent = r.campaign;
+    if (r.ad_ids.length) {
+      const b = document.createElement("button");
+      b.className = "rn"; b.textContent = "✏️"; b.title = "Dar um nome a esta campanha";
+      b.onclick = async () => {
+        const name = prompt("Nome desta campanha no relatório (deixe vazio para voltar ao nome automático):", r.campaign);
+        if (name === null) return;
+        for (const id of r.ad_ids) await api("/api/campaigns/label", { method: "PUT", body: JSON.stringify({ ad_id: id, name }) });
+        loadReport(); refreshAll();
+      };
+      cells[0].append(b);
+    }
+    cells[1].textContent = r.conversations;
+    cells[2].textContent = r.sales;
+    cells[3].textContent = r.conversion == null ? "—" : r.conversion.toLocaleString("pt-BR") + "%";
+    cells[4].textContent = brl(r.revenue);
+    cells[5].textContent = r.avg_ticket == null ? "—" : brl(r.avg_ticket);
+    t.append(tr_);
+  });
+  if (!data.rows.length) t.insertAdjacentHTML("beforeend", '<tr><td colspan="6" style="text-align:center;color:#667085">Nenhuma conversa no período.</td></tr>');
+  else t.insertAdjacentHTML("beforeend", `<tr class="total"><td>Total</td><td>${tc}</td><td>${ts}</td><td>${tc ? (100 * ts / tc).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "—"}</td><td>${brl(tr)}</td><td>${ts ? brl(tr / ts) : "—"}</td></tr>`);
+
+  const box = $("salesList"); box.innerHTML = "";
+  data.sales.forEach((s) => {
+    const row = document.createElement("div");
+    row.className = "sale-row";
+    row.innerHTML = `<div class="info"><b></b> <span></span><small></small></div>`;
+    row.querySelector("b").textContent = brl(s.value);
+    row.querySelector("span").textContent = "· " + ((s.customer_data && s.customer_data.nome) || s.customer || "+" + s.phone);
+    row.querySelector("small").textContent = `${fmtTime(s.created_at)} · ${s.campaign} · por ${s.agent_name || "—"}` +
+      (s.services ? ` · ${s.services}` : "") + (s.note ? ` · ${s.note}` : "");
+    const ed = document.createElement("button");
+    ed.className = "mini"; ed.textContent = "Editar";
+    ed.onclick = () => { $("reportSheet").classList.add("hidden"); openSaleSheet(s); };
+    row.append(ed);
+    const del = document.createElement("button");
+    del.className = "mini"; del.textContent = "Remover";
+    del.onclick = async () => {
+      if (!confirm("Remover este registro de fechamento?")) return;
+      await api(`/api/sales/${s.id}`, { method: "DELETE" }); loadReport(); refreshAll();
+    };
+    row.append(del);
+    box.append(row);
+  });
+  if (!data.sales.length) box.innerHTML = '<p class="hint">Nenhuma venda registrada no período.</p>';
+}
+$("reportBtn").onclick = () => { $("reportSheet").classList.remove("hidden"); loadReport().catch(fail); };
+$("periods").querySelectorAll("button").forEach((b) => b.onclick = () => {
+  reportDays = b.dataset.days;
+  $("periods").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  loadReport().catch(fail);
+});
+$("xlsxBtn").onclick = async () => {
+  const r = await fetch("/api/reports/closed.xlsx" + (reportDays ? `?days=${reportDays}` : ""),
+    { headers: { "X-Auth-Token": localStorage.getItem("authToken") || "" } });
+  if (!r.ok) { $("reportErr").textContent = "Não foi possível gerar o Excel."; return; }
+  const url = URL.createObjectURL(await r.blob());
+  const a = document.createElement("a");
+  a.href = url; a.download = `clientes-fechados-${new Date().toISOString().slice(0, 10)}.xlsx`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+};
+
+// ---------- Ensinar a IA (administrador) ----------
+async function updateTeachBadge() {
+  if (!me || !me.is_admin) return;
+  const { open } = await api("/api/teach/count");
+  $("teachCount").textContent = open ? `(${open})` : "";
+  $("menuDot").textContent = open;
+  $("menuDot").classList.toggle("hidden", !open);
+}
+
+function teachCard({ question, meta, answer = "", editable = true, buttons }) {
+  const card = document.createElement("div");
+  card.className = "tcard";
+  card.innerHTML = `<input class="q" maxlength="300"><div class="meta"></div><textarea maxlength="2000" placeholder="Escreva a resposta oficial da loja…"></textarea><div class="acts"></div>`;
+  const q = card.querySelector(".q"), a = card.querySelector("textarea");
+  q.value = question; a.value = answer; q.readOnly = !editable;
+  if (meta) card.querySelector(".meta").append(meta); else card.querySelector(".meta").remove();
+  buttons.forEach(([label, cls, fn]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "mini " + cls; b.textContent = label;
+    b.onclick = () => fn(q.value.trim(), a.value.trim(), card);
+    card.querySelector(".acts").append(b);
+  });
+  return card;
+}
+
+async function teachCall(method, path, body) {
+  $("teachErr").textContent = "";
+  try { await api(path, { method, body: body ? JSON.stringify(body) : undefined }); await loadTeach(); updateTeachBadge(); return true; }
+  catch (e) { $("teachErr").textContent = e.message; $("teachErr").scrollIntoView({ block: "nearest" }); return false; }
+}
+
+async function loadTeach() {
+  const { gaps, taught } = await api("/api/teach");
+  const gl = $("gapList"); gl.innerHTML = "";
+  if (!gaps.length) gl.innerHTML = `<p class="hint">🎉 Nenhuma pergunta pendente.</p>`;
+  gaps.forEach((g) => {
+    const meta = document.createElement("span");
+    meta.textContent = `Perguntado ${g.times}x · última vez ${fmtTime(g.last_at)} · `;
+    if (g.phone) {
+      const link = document.createElement("a");
+      link.href = "#" + g.phone; link.textContent = "ver conversa";
+      link.onclick = () => closeSheets();
+      meta.append(link);
+    }
+    gl.append(teachCard({ question: g.question, meta, buttons: [
+      ["Ignorar", "", () => teachCall("POST", `/api/gaps/${g.id}/ignore`)],
+      ["Ensinar", "go", (q, a, card) => {
+        if (a.length < 2) { card.querySelector("textarea").focus(); return; }
+        teachCall("POST", "/api/teach", { question: q, answer: a, gap_id: g.id });
+      }],
+    ] }));
+  });
+  const tl = $("taughtList"); tl.innerHTML = "";
+  if (!taught.length) tl.innerHTML = `<p class="hint">Nada ensinado ainda.</p>`;
+  taught.forEach((t) => {
+    const meta = document.createElement("span");
+    meta.textContent = `Ensinado por ${t.agent_name || "—"} · ${fmtTime(t.updated_at)}`;
+    tl.append(teachCard({ question: t.question, answer: t.answer, meta, buttons: [
+      ["Excluir", "", () => { if (confirm("Excluir esta resposta? A IA deixa de usá-la.")) teachCall("DELETE", `/api/teach/${t.id}`); }],
+      ["Salvar alteração", "go", (q, a) => teachCall("PUT", `/api/teach/${t.id}`, { question: q, answer: a })],
+    ] }));
+  });
+}
+$("teachBtn").onclick = () => { $("teachErr").textContent = ""; $("teachSheet").classList.remove("hidden"); loadTeach(); };
+$("newTeachForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if (await teachCall("POST", "/api/teach", { question: $("ntQ").value.trim(), answer: $("ntA").value.trim() })) e.target.reset();
+};
+
+// ---------- Notificações e instalação ----------
+function b64ToBytes(s) {
+  const pad = "=".repeat((4 - (s.length % 4)) % 4);
+  const raw = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+async function enableNotifications() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    alert("Este navegador não suporta notificações. No iPhone, primeiro adicione o painel à Tela de Início (Compartilhar → Adicionar à Tela de Início) e abra por lá.");
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") { alert("As notificações foram bloqueadas. Libere nas configurações do navegador."); return; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const { key } = await api("/api/push/public-key");
+    const sub = (await reg.pushManager.getSubscription()) ||
+      await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+    await api("/api/push/subscribe", { method: "POST", body: JSON.stringify(sub.toJSON()) });
+    await api("/api/push/test", { method: "POST" });
+  } catch (e) { fail(e); }
+  updateNotifUI();
+}
+function updateNotifUI() {
+  const ok = "Notification" in window && Notification.permission === "granted";
+  $("notifBanner").classList.toggle("hidden", ok || !("Notification" in window));
+  $("bellBtn").textContent = ok ? "🔔" : "🔕";
+}
+$("notifEnable").onclick = $("bellBtn").onclick = enableNotifications;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; $("installBtn").hidden = false; });
+$("installBtn").onclick = () => { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; $("installBtn").hidden = true; } };
+
+// ---------- Início ----------
+async function start() {
+  if (!localStorage.getItem("authToken")) return showLogin();
+  try { me = await api("/api/me"); } catch (_) { return; }
+  $("loginView").classList.add("hidden");
+  $("appView").classList.remove("hidden");
+  $("meInfo").textContent = `${me.name} (@${me.username})` + (me.is_admin ? " · administrador" : "");
+  $("teamBtn").classList.toggle("hidden", !me.is_admin);
+  $("teachBtn").classList.toggle("hidden", !me.is_admin);
+  $("reportBtn").classList.toggle("hidden", !me.is_admin);
+  try {
+    cfg = await fetch("/api/setup").then((r) => r.json());
+    autoReleaseMin = cfg.auto_release_minutes || 0;
+  } catch (_) {}
+  $("teachBtn").classList.toggle("hidden", !me.is_admin || !cfg.ai_replies);
+  updateTeachBadge();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  updateNotifUI(); updateSoundUI();
+  seen = null;
+  await loadList();
+  openChat(location.hash.slice(1) || null);
+}
+setInterval(async () => {
+  if (!me || document.querySelector(".sheet-bg:not(.hidden)")) return;
+  try { await refreshAll(); updateTeachBadge(); } catch (_) {}
+}, 5000);
+start();
+</script>
+</body>
+</html>
